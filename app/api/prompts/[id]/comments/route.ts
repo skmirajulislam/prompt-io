@@ -37,8 +37,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             return NextResponse.json({ message: 'Prompt not found' }, { status: 404 });
         }
 
+        // Check if user is the creator of the prompt (only creators can access their prompts)
+        const isCreator = (session as { user?: { id: string } }).user?.id === prompt.creator.toString();
+        if (!isCreator) {
+            return NextResponse.json({
+                message: 'Access denied. Only the creator can access this prompt.'
+            }, { status: 403 });
+        }
+
         const newComment = await Comment.create({
-            author: session.user.id,
+            author: (session as { user?: { id: string } }).user?.id,
             prompt: promptId,
             text: sanitizedText,
         });

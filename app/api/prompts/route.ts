@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    // Build query
+    // Build query - show all prompts for marketplace discovery
     const query: Record<string, unknown> = {};
 
     if (search) {
@@ -35,9 +35,7 @@ export async function GET(request: NextRequest) {
 
     if (filter && filter !== 'all') {
       query.category = filter;
-    }
-
-    // Build sort
+    }    // Build sort
     const sort: Record<string, 1 | -1> = {};
     switch (sortBy) {
       case 'newest':

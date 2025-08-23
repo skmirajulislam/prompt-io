@@ -15,6 +15,7 @@ import { PaymentSection } from '@/components/prompts/PaymentSection';
 import { RatingComponent } from '@/components/prompts/RatingComponent';
 import { DynamicStats } from '@/components/prompts/DynamicStats';
 import { PromptVersionsClient } from '@/components/prompts/PromptVersionsClient';
+import { EditablePrompt } from '@/components/prompts/EditablePrompt';
 
 interface PromptDetailPageProps {
     params: Promise<{ id: string }>;
@@ -93,6 +94,9 @@ export default async function PromptDetailPage({ params }: PromptDetailPageProps
         notFound();
     }
 
+    // Check if user is the creator of the prompt
+    const isCreator = session?.user?.id === prompt.creator._id;
+
     // Fetch current user's full profile and purchases if logged in
     let currentUser: { role?: string; rating?: number; totalRatings?: number; isVerified?: boolean } | null = null;
     let userPurchasedVersions: string[] = [];
@@ -132,25 +136,20 @@ export default async function PromptDetailPage({ params }: PromptDetailPageProps
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
                     {/* Left Column: Images & Details */}
                     <div className="lg:col-span-2">
-                        <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-                            {prompt.title}
-                        </h1>
+                        <EditablePrompt
+                            promptId={prompt._id}
+                            initialTitle={prompt.title}
+                            initialDescription={prompt.description}
+                            initialContent={prompt.content}
+                            initialPrice={prompt.price}
+                            isCreator={isCreator}
+                        />
                         <p className="text-lg text-gray-600 dark:text-gray-400 mb-6">
                             by{' '}
                             <Link href={`/experts/${prompt.creator._id}`} className="text-primary-600 hover:underline">
                                 {prompt.creator.name}
                             </Link>
                         </p>
-
-                        {/* Description Section */}
-                        <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-6 mb-6">
-                            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">
-                                Description
-                            </h2>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
-                                {prompt.description}
-                            </p>
-                        </div>
 
                         {/* Tags Section */}
                         {prompt.tags && prompt.tags.length > 0 && (
@@ -204,11 +203,12 @@ export default async function PromptDetailPage({ params }: PromptDetailPageProps
                             </div>
                         )}
 
-                        {/* Prompt Versions with Slider */}
+                        {/* Prompt Versions with Slider - Show editing for creators, purchasing for users */}
                         <PromptVersionsClient
                             promptId={prompt._id}
                             promptVersions={prompt.promptVersions}
-                            initialUserPurchasedVersions={userPurchasedVersions}
+                            initialUserPurchasedVersions={isCreator ? prompt.promptVersions.map((v: { type: string }) => v.type) : userPurchasedVersions}
+                            isCreator={isCreator}
                         />
                     </div>
 
@@ -269,19 +269,20 @@ export default async function PromptDetailPage({ params }: PromptDetailPageProps
                                 </div>
                             </div>
 
-                            <PaymentSection
-                                promptId={prompt._id}
-                                price={prompt.price}
-                                promptVersions={prompt.promptVersions}
-                                userPurchasedVersions={userPurchasedVersions}
-                                isPurchased={isPurchased}
-                                hasActiveSubscription={hasActiveSubscription}
-                                isVerifiedAIExpert={isVerifiedAIExpert}
-                                authorId={prompt.creator._id}
-                                currentUserId={session?.user?.id}
-                            />
-
-                            {/* Rating Section */}
+                            {/* Payment Section - Only show for non-creators */}
+                            {!isCreator && (
+                                <PaymentSection
+                                    promptId={prompt._id}
+                                    price={prompt.price}
+                                    promptVersions={prompt.promptVersions}
+                                    userPurchasedVersions={userPurchasedVersions}
+                                    isPurchased={isPurchased}
+                                    hasActiveSubscription={hasActiveSubscription}
+                                    isVerifiedAIExpert={isVerifiedAIExpert}
+                                    authorId={prompt.creator._id}
+                                    currentUserId={session?.user?.id}
+                                />
+                            )}                            {/* Rating Section */}
                             <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
                                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                                     Rate this Prompt

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Package, ShoppingCart, Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { calculateTotalCost, calculateBundleDiscount, PLATFORM_FEE } from '@/lib/publisherPlans';
 
 interface PromptVersion {
     type: 'general' | 'zero-shot' | 'few-shot' | 'chain-of-thought' | 'json';
@@ -78,9 +79,13 @@ export function PaymentSection({
     const isOwnPrompt = authorId && currentUserId && authorId === currentUserId;
     const canViewForFree = isVerifiedAIExpert && !isOwnPrompt;
 
-    // Calculate pricing for all versions
+    // Calculate pricing for all versions with platform fees
     const unpurchasedVersions = promptVersions.filter(version => !userPurchasedVersions.includes(version.type));
-    const remainingPrice = unpurchasedVersions.reduce((total, version) => total + version.price, 0);
+    const unpurchasedPrices = unpurchasedVersions.map(v => v.price);
+
+    // Calculate bundle pricing with discount and platform fees
+    const bundleCalculation = calculateBundleDiscount(unpurchasedPrices);
+    const { subtotal: remainingPrice, total: bundleTotal, discount: bundleDiscount, platformFees } = bundleCalculation;
 
     // Check if user has purchased all versions
     const hasAllVersions = promptVersions.every(version => userPurchasedVersions.includes(version.type));
@@ -159,23 +164,22 @@ export function PaymentSection({
                             </p>
                         </div>
                         <div className="text-right">
-                            {unpurchasedVersions.length > 1 ? (
+                            <div className="text-lg font-bold text-primary-600">
+                                ${bundleTotal.toFixed(2)}
+                            </div>
+                            {bundleDiscount > 0 && (
                                 <>
                                     <div className="text-xs text-gray-500 line-through">
-                                        ${remainingPrice.toFixed(2)}
-                                    </div>
-                                    <div className="text-lg font-bold text-primary-600">
-                                        ${(remainingPrice * 0.9).toFixed(2)}
+                                        ${(remainingPrice + platformFees).toFixed(2)}
                                     </div>
                                     <div className="text-xs text-green-600">
-                                        Save ${(remainingPrice * 0.1).toFixed(2)}
+                                        Save ${bundleDiscount.toFixed(2)}
                                     </div>
                                 </>
-                            ) : (
-                                <div className="text-lg font-bold text-primary-600">
-                                    ${remainingPrice.toFixed(2)}
-                                </div>
                             )}
+                            <div className="text-xs text-gray-500">
+                                +${platformFees.toFixed(2)} platform fee
+                            </div>
                         </div>
                     </div>
                     <button
@@ -184,17 +188,14 @@ export function PaymentSection({
                     >
                         <ShoppingCart className="w-5 h-5" />
                         <span>
-                            {unpurchasedVersions.length > 1
-                                ? `Buy All for $${(remainingPrice * 0.9).toFixed(2)}`
-                                : `Buy for $${remainingPrice.toFixed(2)}`
-                            }
+                            Buy All for ${bundleTotal.toFixed(2)}
                         </span>
                     </button>
                     <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-2">
-                        {unpurchasedVersions.length > 1 && (
-                            <>10% bundle discount applied • </>
+                        {bundleDiscount > 0 && (
+                            <>Bundle discount applied • </>
                         )}
-                        Includes: {unpurchasedVersions.map(v => versionLabels[v.type as keyof typeof versionLabels]).join(', ')}
+                        Platform fee: ${platformFees.toFixed(2)} • Includes: {unpurchasedVersions.map(v => versionLabels[v.type as keyof typeof versionLabels]).join(', ')}
                     </p>
                 </div>
             )}

@@ -10,7 +10,6 @@ export interface IUser extends Document {
     role: 'Normal User' | 'AI Expert';
     authProvider: 'manual' | 'google' | 'github';
     purchases: mongoose.Types.ObjectId[];
-    subscriptions: mongoose.Types.ObjectId[];
     avatar?: string;
     about?: string;
     expertise?: string; // For AI Experts
@@ -18,12 +17,17 @@ export interface IUser extends Document {
     rating?: number; // Average rating for AI Experts
     totalRatings?: number; // Number of ratings received
     isVerified?: boolean; // 4+ star verification badge
-    // Premium subscription fields
-    isPremium: boolean;
-    stripeCustomerId?: string;
-    stripeSubscriptionId?: string;
-    stripeSubscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'unpaid' | 'canceling';
-    lastPaymentDate?: Date;
+
+    // Publisher subscription fields (for AI Experts who publish prompts)
+    publisherPlan: 'free' | 'gold' | 'platinum' | 'gem';
+    publisherSubscriptionId?: string;
+    publisherSubscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'unpaid';
+    publisherSubscriptionStart?: Date;
+    publisherSubscriptionEnd?: Date;
+    monthlyPromptsPublished: number;
+    monthlyPromptLimit: number;
+    lastPromptCountReset?: Date;
+
     createdAt: Date;
     updatedAt: Date;
 }
@@ -64,10 +68,6 @@ const UserSchema: Schema = new Schema({
         type: Schema.Types.ObjectId,
         ref: 'Prompt'
     }],
-    subscriptions: [{
-        type: Schema.Types.ObjectId,
-        ref: 'Subscription'
-    }],
     avatar: {
         type: String,
         default: ''
@@ -101,27 +101,43 @@ const UserSchema: Schema = new Schema({
         type: Boolean,
         default: false
     },
-    // Premium subscription fields
-    isPremium: {
-        type: Boolean,
-        default: false
+
+    // Publisher subscription fields (for AI Experts who publish prompts)
+    publisherPlan: {
+        type: String,
+        enum: ['free', 'gold', 'platinum', 'gem'],
+        default: 'free'
     },
-    stripeCustomerId: {
+    publisherSubscriptionId: {
         type: String,
         sparse: true
     },
-    stripeSubscriptionId: {
+    publisherSubscriptionStatus: {
         type: String,
-        sparse: true
-    },
-    stripeSubscriptionStatus: {
-        type: String,
-        enum: ['active', 'canceled', 'past_due', 'unpaid', 'canceling'],
+        enum: ['active', 'canceled', 'past_due', 'unpaid'],
         default: undefined
     },
-    lastPaymentDate: {
+    publisherSubscriptionStart: {
         type: Date,
         default: undefined
+    },
+    publisherSubscriptionEnd: {
+        type: Date,
+        default: undefined
+    },
+    monthlyPromptsPublished: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    monthlyPromptLimit: {
+        type: Number,
+        default: 5, // Free tier gets 5 prompts per month
+        min: 0
+    },
+    lastPromptCountReset: {
+        type: Date,
+        default: Date.now
     }
 }, {
     timestamps: true

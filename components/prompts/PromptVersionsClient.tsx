@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { PromptVersionSlider } from './PromptVersionSlider';
 import toast from 'react-hot-toast';
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { calculateTotalCost } from '@/lib/publisherPlans';
 
 interface PromptVersion {
     type: 'general' | 'zero-shot' | 'few-shot' | 'chain-of-thought' | 'json';
@@ -18,16 +18,17 @@ interface PromptVersionsClientProps {
     promptId: string;
     promptVersions: PromptVersion[];
     initialUserPurchasedVersions: string[];
+    isCreator?: boolean; // New prop to determine if user is the creator
 }
 
 export function PromptVersionsClient({
     promptId,
     promptVersions,
-    initialUserPurchasedVersions
+    initialUserPurchasedVersions,
+    isCreator = false
 }: PromptVersionsClientProps) {
     const { data: session } = useSession();
-    const router = useRouter();
-    const [userPurchasedVersions, setUserPurchasedVersions] = useState(initialUserPurchasedVersions);
+    const [userPurchasedVersions] = useState(initialUserPurchasedVersions);
     const [isProcessingPurchase, setIsProcessingPurchase] = useState(false);
 
     const handlePurchaseClick = async (versionType: string, price: number) => {
@@ -44,6 +45,9 @@ export function PromptVersionsClient({
         setIsProcessingPurchase(true);
 
         try {
+            // Calculate total cost including platform fee
+            const { total, platformFees } = calculateTotalCost(price);
+
             // Create a payment intent for the specific version
             const response = await fetch(`/api/prompts/${promptId}/purchase-version`, {
                 method: 'POST',
@@ -53,6 +57,8 @@ export function PromptVersionsClient({
                 body: JSON.stringify({
                     versionType,
                     price,
+                    totalWithFees: total,
+                    platformFees
                 }),
             });
 
@@ -86,6 +92,8 @@ export function PromptVersionsClient({
             promptVersions={promptVersions}
             userPurchasedVersions={userPurchasedVersions}
             onPurchaseClick={handlePurchaseClick}
+            isCreator={isCreator}
+            promptId={promptId}
         />
     );
 }

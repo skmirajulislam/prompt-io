@@ -35,6 +35,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             return NextResponse.json({ message: 'Prompt not found' }, { status: 404 });
         }
 
+        // Check if user is the creator of the prompt (only creators can access their prompts)
+        const isCreator = session.user.id === prompt.creator.toString();
+        if (!isCreator) {
+            return NextResponse.json({
+                message: 'Access denied. Only the creator can access this prompt.'
+            }, { status: 403 });
+        }
+
         // Prevent users from rating their own prompts
         if (prompt.creator.toString() === session.user.id) {
             return NextResponse.json({

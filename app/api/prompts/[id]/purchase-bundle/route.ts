@@ -39,9 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const prompt = await Prompt.findById(promptId);
         if (!prompt) {
             return NextResponse.json({ message: 'Prompt not found' }, { status: 404 });
-        }
-
-        // Check if user already purchased any of these versions
+        }        // Check if user already purchased any of these versions
         const existingPurchase = await Purchase.findOne({
             user: (session as { user?: { id: string } }).user?.id,
             prompt: promptId,
